@@ -1,103 +1,112 @@
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.LinkedList;
+import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.Scanner;
-import java.util.Set;
 
-class Reservation {
-    String guestName;
-    String roomType;
+class AddOnService {
+    private String serviceName;
+    private double cost;
 
-    public Reservation(String guestName, String roomType) {
-        this.guestName = guestName;
-        this.roomType = roomType;
+    public AddOnService(String serviceName, double cost) {
+        this.serviceName = serviceName;
+        this.cost = cost;
+    }
+
+    public String getServiceName() {
+        return serviceName;
+    }
+
+    public double getCost() {
+        return cost;
     }
 }
 
-class RoomInventory {
-    private Map<String, Integer> availableRooms;
+class AddOnServiceManager {
+    private Map<String, List<AddOnService>> servicesByReservation;
 
-    public RoomInventory() {
-        availableRooms = new HashMap<>();
-        availableRooms.put("Single", 5);
-        availableRooms.put("Suite", 2);
-        availableRooms.put("Double", 3);
+    public AddOnServiceManager() {
+        servicesByReservation = new HashMap<>();
     }
 
-    public boolean isAvailable(String roomType) {
-        return availableRooms.getOrDefault(roomType, 0) > 0;
+    public void addService(String reservationId, AddOnService service) {
+        servicesByReservation.computeIfAbsent(reservationId, k -> new ArrayList<>()).add(service);
     }
 
-    public void decrementInventory(String roomType) {
-        if (isAvailable(roomType)) {
-            availableRooms.put(roomType, availableRooms.get(roomType) - 1);
+    public double calculateTotalServiceCost(String reservationId) {
+        double totalCost = 0.0;
+        List<AddOnService> services = servicesByReservation.get(reservationId);
+
+        if (services != null) {
+            for (AddOnService service : services) {
+                totalCost += service.getCost();
+            }
         }
-    }
-}
-
-class RoomAllocationService {
-
-    private Set<String> allocatedRoomIds;
-    private Map<String, Set<String>> assignedRoomsByType;
-
-    public RoomAllocationService() {
-        this.allocatedRoomIds = new HashSet<>();
-        this.assignedRoomsByType = new HashMap<>();
+        return totalCost;
     }
 
-    public void allocateRoom(Reservation reservation, RoomInventory inventory) {
-        if (inventory.isAvailable(reservation.roomType)) {
-            String roomId = generateRoomId(reservation.roomType);
+    public void printReservationServices(String reservationId) {
+        List<AddOnService> services = servicesByReservation.get(reservationId);
 
-            allocatedRoomIds.add(roomId);
-            assignedRoomsByType.computeIfAbsent(reservation.roomType, k -> new HashSet<>()).add(roomId);
-
-            inventory.decrementInventory(reservation.roomType);
-
-            System.out.println("Booking confirmed for Guest: " + reservation.guestName + ", Room ID: " + roomId);
+        System.out.println("\n--- Invoice for Reservation: " + reservationId + " ---");
+        if (services != null && !services.isEmpty()) {
+            for (AddOnService service : services) {
+                System.out.println("- " + service.getServiceName() + ": $" + service.getCost());
+            }
+            System.out.println("Total Add-On Cost: $" + calculateTotalServiceCost(reservationId));
+        } else {
+            System.out.println("No add-on services selected.");
         }
-    }
-
-    private String generateRoomId(String roomType) {
-        int count = assignedRoomsByType.getOrDefault(roomType, new HashSet<>()).size() + 1;
-        String newRoomId = roomType + "-" + count;
-
-        while (allocatedRoomIds.contains(newRoomId)) {
-            count++;
-            newRoomId = roomType + "-" + count;
-        }
-
-        return newRoomId;
+        System.out.println("-----------------------------------\n");
     }
 }
 
 public class BookMyStayApp {
-
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
-        Queue<Reservation> bookingQueue = new LinkedList<>();
-        RoomInventory inventory = new RoomInventory();
-        RoomAllocationService allocationService = new RoomAllocationService();
+        AddOnServiceManager serviceManager = new AddOnServiceManager();
 
-        while (scanner.hasNextLine()) {
-            String guestName = scanner.nextLine().trim();
-            if (guestName.equalsIgnoreCase("done") || guestName.isEmpty()) {
+        Map<String, AddOnService> catalog = new HashMap<>();
+        catalog.put("Breakfast", new AddOnService("Breakfast", 15.0));
+        catalog.put("Spa", new AddOnService("Spa", 50.0));
+        catalog.put("Airport Pickup", new AddOnService("Airport Pickup", 35.0));
+
+        System.out.println("Available Services: Breakfast ($15), Spa ($50), Airport Pickup ($35)");
+
+        while (true) {
+            System.out.print("Enter Reservation ID (or type 'done' to exit): ");
+            if (!scanner.hasNextLine()) break;
+
+            String reservationId = scanner.nextLine().trim();
+            if (reservationId.equalsIgnoreCase("done") || reservationId.isEmpty()) {
                 break;
             }
 
-            if (scanner.hasNextLine()) {
-                String roomType = scanner.nextLine().trim();
-                bookingQueue.add(new Reservation(guestName, roomType));
+            while (true) {
+                System.out.print("Enter Add-On Service Name (or type 'next' to finish this reservation): ");
+                String serviceInput = scanner.nextLine().trim();
+
+                if (serviceInput.equalsIgnoreCase("next")) {
+                    break;
+                }
+
+                AddOnService selectedService = null;
+                for (String key : catalog.keySet()) {
+                    if (key.equalsIgnoreCase(serviceInput)) {
+                        selectedService = catalog.get(key);
+                        break;
+                    }
+                }
+
+                if (selectedService != null) {
+                    serviceManager.addService(reservationId, selectedService);
+                    System.out.println("Added " + selectedService.getServiceName() + " to " + reservationId);
+                } else {
+                    System.out.println("Invalid service. Please choose from: Breakfast, Spa, Airport Pickup.");
+                }
             }
-        }
 
-        System.out.println("Room Allocation Processing");
-
-        while (!bookingQueue.isEmpty()) {
-            Reservation currentRequest = bookingQueue.poll();
-            allocationService.allocateRoom(currentRequest, inventory);
+            serviceManager.printReservationServices(reservationId);
         }
 
         scanner.close();
